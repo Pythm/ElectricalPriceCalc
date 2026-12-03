@@ -3,7 +3,7 @@
     @Pythm / https://github.com/Pythm
 """
 
-__version__ = "0.1.8"
+__version__ = "0.2.0"
 
 from appdaemon import adbase as ad
 import datetime
@@ -22,8 +22,6 @@ TOMORROW_RETRY_SECONDS = 600         # retry delay for missing tomorrow spot pri
 DAILY_FETCH_TIME = "00:01:00"
 TOMORROW_FETCH_TIME = "13:00:00"     # Nordpool publishes next-day prices around 13:00
 FIXEDPRICE_INIT_TOMORROW_FROM = "12:50:00"
-NIGHT_TAX_ENDS_AT = "06:00:00"
-NIGHT_TAX_STARTS_AT = "22:00:00"
 EARLY_RETURN_WINDOW = ("06:00:00", "15:00:00")   # no tomorrow prices yet: only return a price
 NORDPOOL_RESOLUTION_MINUTES = 15
 STOP_CALCULATING_AFTER_HOURS = 40    # never plan save hours further ahead than this
@@ -67,6 +65,8 @@ class ElectricalPriceCalc(ad.ADBase):
         self.cfg = self._validate_config()
         self.daytax = self.cfg.daytax
         self.nighttax = self.cfg.nighttax
+        self.night_starts: str = self.cfg.night_starts
+        self.night_ends: str = self.cfg.night_ends
         self.additional_tax: float = self.cfg.additional_tax
         self.power_support_above: float = self.cfg.power_support_above
         self.support_amount: float = self.cfg.support_amount
@@ -448,15 +448,15 @@ class ElectricalPriceCalc(ad.ADBase):
         isNotWorkday: bool = self._is_holiday(today)
         if not isNotWorkday:
             isNotWorkday = now.weekday() > 4
-        beforesix = self.ADapi.parse_datetime(NIGHT_TAX_ENDS_AT, today=True, aware=True)
-        aftertwentytwo = self.ADapi.parse_datetime(NIGHT_TAX_STARTS_AT, today=True, aware=True)
+        night_end = self.ADapi.parse_datetime(self.night_ends, today=True, aware=True)
+        night_start = self.ADapi.parse_datetime(self.night_starts, today=True, aware=True)
 
         # Todays prices
         month = nordpool_todays_prices[0]['start'].month if nordpool_todays_prices else now.month
         today_daytax, today_nighttax = self._taxes_for_month(month)
         sorted_today = self._doCalculationPricesInclVat(nordpool_prices=nordpool_todays_prices,
-                                                        beforesix=beforesix,
-                                                        aftertwentytwo=aftertwentytwo,
+                                                        night_end=night_end,
+                                                        night_start=night_start,
                                                         isNotWorkday=isNotWorkday,
                                                         daytax=today_daytax,
                                                         nighttax=today_nighttax,
@@ -472,14 +472,14 @@ class ElectricalPriceCalc(ad.ADBase):
             # Intentional: tomorrow is a weekend day when today is Friday or Saturday.
             if now.weekday() == 4 or now.weekday() == 5:
                 isNotWorkday = True
-            beforesix += datetime.timedelta(days=1)
-            aftertwentytwo += datetime.timedelta(days=1)
+            night_end += datetime.timedelta(days=1)
+            night_start += datetime.timedelta(days=1)
 
             month = nordpool_tomorrow_prices[0]['start'].month
             tomorrow_daytax, tomorrow_nighttax = self._taxes_for_month(month)
             sorted_tomorrow = self._doCalculationPricesInclVat(nordpool_prices=nordpool_tomorrow_prices,
-                                                               beforesix=beforesix,
-                                                               aftertwentytwo=aftertwentytwo,
+                                                               night_end=night_end,
+                                                               night_start=night_start,
                                                                isNotWorkday=isNotWorkday,
                                                                daytax=tomorrow_daytax,
                                                                nighttax=tomorrow_nighttax,
@@ -509,8 +509,8 @@ class ElectricalPriceCalc(ad.ADBase):
 
     def _doCalculationPricesInclVat(self,
                                     nordpool_prices: list,
-                                    beforesix: datetime.datetime,
-                                    aftertwentytwo: datetime.datetime,
+                                    night_end: datetime.datetime,
+                                    night_start: datetime.datetime,
                                     isNotWorkday: bool,
                                     daytax: float,
                                     nighttax: float,
@@ -524,8 +524,8 @@ class ElectricalPriceCalc(ad.ADBase):
             if float(item['value']) > self.power_support_above:
                 calculated_support = (float(item['value']) - self.power_support_above ) * self.support_amount
             if (
-                item['end'] <= beforesix
-                or item['start'] >= aftertwentytwo
+                item['end'] <= night_end
+                or item['start'] >= night_start
                 or isNotWorkday
             ):
                 item['value'] = round(float(item['value']) + nighttax + self.additional_tax - calculated_support, 3)

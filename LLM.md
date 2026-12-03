@@ -35,7 +35,9 @@ electricalPriceCalc:            # the app name other apps must use
 
   # --- taxes, from the user's grid company ---
   daytax: 0.4613                # per kWh, a number or a dict of months 1..12
-  nighttax: 0.2329              # 22:00-06:00 on workdays, all day on weekends/holidays
+  nighttax: 0.2329              # night_starts-night_ends (default 22:00-06:00) on workdays, all day on weekends/holidays
+  # night_starts: '22:00'       # when the night tax begins in the evening (quote the time)
+  # night_ends: '06:00'         # when it ends the next morning
   additional_tax: 0.034         # per kWh added to every hour
   # VAT: 1.25                   # multiplier, pricearea only
   # power_support_above: 0.9125 # Norway: strømstøtte threshold incl. VAT
@@ -52,6 +54,7 @@ Month dict form (all 12 keys required): `daytax: {1: 0.4782, 2: 0.4782, ... 12: 
 | `currency` | str | `EUR` | With a `nordpool` sensor the sensor's own currency is used. |
 | `VAT` | float | 1.25 with `pricearea`, else 0 | Multiplier, not a percentage. |
 | `daytax`, `nighttax` | float or dict 1..12 | 0 | A dict must cover all 12 months. |
+| `night_starts`, `night_ends` | str `'HH:MM'` | `'22:00'`, `'06:00'` | Night tax window on workdays, across midnight. Must be quoted in YAML. `night_ends` must be earlier than `night_starts`. Ask the user what their grid company uses; it can change (e.g. `'20:00'`/`'08:00'`). |
 | `additional_tax` | float | 0 | |
 | `power_support_above`, `support_amount` | float | 10.0, 0.0 | Support is off unless both are set. The support is computed on the price before taxes. |
 | `country_code` | str | none | Two-letter code of the `holidays` package. Without it the country is looked up from AppDaemon's latitude/longitude (needs `geopy`); until then Norwegian holidays are used and a WARNING is logged. |
