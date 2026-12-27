@@ -4,6 +4,8 @@ A Python app that fetches electricity prices from [Nordpool](https://www.nordpoo
 
 > 🤖 **Set up with an AI assistant:** the [LLM guide](https://github.com/Pythm/Pythm_AppdaemonApps/blob/master/LLM_GUIDE.md) helps an AI assistant find your own entity ids in Home Assistant and write the configuration. This app has its own notes for the assistant in [LLM.md](LLM.md).
 
+> ☕ **Free to use, not free to make.** If this app is useful to you, a small [donation](https://github.com/sponsors/Pythm) helps cover the costs and keeps me maintaining and developing it.
+
 ---
 
 ## 📱 Supported Platforms
@@ -45,7 +47,7 @@ pip install -r requirements.txt
 
 ## 🛠️ Installation & Configuration
 
-This app is **not in HACS**. Install it with `git clone`. It is used by [ad-ElectricalManagement](https://github.com/Pythm/ad-ElectricalManagement) and by `appliance_home_connect` and `log_energy_usage` in [Pythm_AppdaemonApps](https://github.com/Pythm/Pythm_AppdaemonApps); each of them names this app in its own configuration and lists it under `dependencies`.
+Install this app with `git clone`. It is used by [ad-ElectricalManagement](https://github.com/Pythm/ad-ElectricalManagement) and by `appliance_home_connect` and `log_energy_usage` in [Pythm_AppdaemonApps](https://github.com/Pythm/Pythm_AppdaemonApps); each of them names this app in its own configuration and lists it under `dependencies`.
 
 1. **Clone the repository** into your [AppDaemon](https://appdaemon.readthedocs.io/en/latest/) `apps` directory:
    ```bash
@@ -136,7 +138,8 @@ Apps that use the prices name this app in their own configuration, for example `
 - `VAT` is specified as a multiplier (e.g., 1.25 represents 25% VAT) and is applied only to the raw prices fetched with `pricearea` (default 1.25 there, 0 otherwise), before adding the other taxes. A `nordpool` sensor already includes VAT, so `VAT` is ignored there too.
 - `currency` is only a label (default `EUR`); nothing is converted. With a `nordpool` sensor the sensor's own currency is used.
 - Taxes and thresholds are optional and can be customized based on your region.
-- Add tax per kWh from your electricity grid provider with `daytax` and `nighttax`. Night tax applies from 22:00 to 06:00 on workdays and all day on weekends and hollidays. Can be a float or a dict with month number and tax like example above.
+- Add tax per kWh from your electricity grid provider with `daytax` and `nighttax`. Night tax applies from `night_starts` to `night_ends` (default 22:00 to 06:00) on workdays and all day on weekends and hollidays. Can be a float or a dict with month number and tax like example above.
+- `night_starts` and `night_ends` (optional, defaults `'22:00'` and `'06:00'`) set when the night tax period begins in the evening and ends the next morning, for example `night_starts: '20:00'` and `night_ends: '08:00'` when your grid company widens the off-peak hours. Always write them in quotes (an unquoted `22:00` is read by YAML as a number). `night_ends` must be earlier than `night_starts`. Changing them only affects prices calculated after the app restarts (it restarts by itself when you save apps.yaml).
 - In Norway, we receive 90% electricity support (Strømstøtte) on electricity prices above 0.70 kr exclusive / 0.9125 kr inclusive VAT (MVA) calculated per hour. Define `power_support_above` and `support_amount` to have calculations take the support into account. Do not define if not applicable.
 - In Norway, we can also choose **“Norgespris,”** a fixed‑price option. Configure the price with `fixedprice` instead of `pricearea`. If you are in an area with a fixed electricity price and only want to use [ad‑ElectricalManagement](https://github.com/Pythm/ad-ElectricalManagement) to stay below a maximum kW per‑hour usage, this setting is the right choice.
 - `electricity_price_now()` and the search methods return `None` (or `(None, None, None)`) when no price is available, for example right after a restart. Between 06:00 and 15:00, without tomorrow's prices, `get_Continuous_Cheapest_Time` returns only the price: `(None, None, price)`.
